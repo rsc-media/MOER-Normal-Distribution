@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Normal Distribution (Z) Area Calculator</title>
+  <!--
+    Adapted from the work of David M. Lane, Rice University.
+    Online Statistics Education: A Multimedia Course of Study
+    (http://onlinestatbook.com/). Project Leader: David M. Lane.
+    Reimplemented for accessibility, simplicity, and cross-platform consistency.
+    Original algorithms for zProb and zinv preserved so results match the source applet.
+  -->
+  <style>
+    :root {
+      --bg: #f4f4f4;
+      --panel: #fff;
+      --text: #1a1a1a;
+      --border: #333;
+      --accent: #2563eb;
+      --accent-text: #fff;
+      --focus: #f59e0b;
+      --muted: #555;
+      --curve: #374151;
+      --fill: #93c5fd;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 1rem;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 1rem;
+      line-height: 1.45;
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      margin: 0 0 0.25rem;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin: 0 0 1rem;
+    }
+
+    .layout {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.25rem;
+      max-width: 920px;
+    }
+
+    .chart-panel,
+    .controls {
+      background: var(--panel);
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      padding: 1rem;
+    }
+
+    .chart-panel {
+      flex: 1 1 320px;
+      min-width: 280px;
+    }
+
+    .controls {
+      flex: 1 1 280px;
+      max-width: 360px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-width: 500px;
+      background: #fafafa;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+
+    fieldset {
+      border: 1px solid #bbb;
+      border-radius: 6px;
+      margin: 0 0 1rem;
+      padding: 0.75rem 1rem 1rem;
+    }
+
+    legend {
+      font-weight: 600;
+      padding: 0 0.35rem;
+    }
+
+    .mode {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .mode label {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem 0.5rem;
+      cursor: pointer;
+    }
+
+    .mode input[type="radio"] {
+      width: 1.15rem;
+      height: 1.15rem;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .mode input[type="number"] {
+      width: 5.5rem;
+      padding: 0.35rem 0.45rem;
+      font-size: 1rem;
+      border: 1px solid #999;
+      border-radius: 4px;
+    }
+
+    .mode input[type="number"]:focus,
+    button:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .params {
+      margin-bottom: 0.75rem;
+      color: var(--muted);
+    }
+
+    .params strong {
+      color: var(--text);
+    }
+
+    .results {
+      border: 2px solid var(--border);
+      border-radius: 6px;
+      padding: 0.75rem 1rem;
+      margin-top: 0.5rem;
+    }
+
+    .results .area-value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+
+    button {
+      margin-top: 0.75rem;
+      padding: 0.5rem 1rem;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--accent-text);
+      background: var(--accent);
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      filter: brightness(1.08);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .chart-desc {
+      margin-top: 0.5rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    footer {
+      margin-top: 1.5rem;
+      max-width: 920px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    footer a {
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <h1>Standard Normal Distribution Area</h1>
+  <p class="subtitle">Mean = 0, SD = 1 (Z distribution). Choose a region and enter Z value(s).</p>
+
+  <div class="layout">
+    <div class="chart-panel">
+      <canvas id="chart" width="500" height="300" role="img"
+        aria-label="Standard normal curve with selected region shaded">
+      </canvas>
+      <p id="chartDesc" class="chart-desc" aria-live="polite"></p>
+    </div>
+
+    <div class="controls">
+      <p class="params">Mean: <strong>0</strong> &nbsp; SD: <strong>1</strong></p>
+
+      <form id="areaForm" onsubmit="return false;">
+        <fieldset>
+          <legend>Region</legend>
+          <div class="mode" role="radiogroup" aria-label="Area region type">
+            <label>
+              <input type="radio" name="region" value="above" checked>
+              Above
+              <input type="number" id="above" value="1.96" step="any" inputmode="decimal" aria-label="Z value for above">
+            </label>
+            <label>
+              <input type="radio" name="region" value="below">
+              Below
+              <input type="number" id="below" value="1.96" step="any" inputmode="decimal" aria-label="Z value for below">
+            </label>
+            <label>
+              <input type="radio" name="region" value="between">
+              Between
+              <input type="number" id="ll" value="-1.96" step="any" inputmode="decimal" aria-label="Lower Z for between">
+              and
+              <input type="number" id="ul" value="1.96" step="any" inputmode="decimal" aria-label="Upper Z for between">
+            </label>
+            <label>
+              <input type="radio" name="region" value="outside">
+              Outside
+              <input type="number" id="oll" value="-1.96" step="any" inputmode="decimal" aria-label="Lower Z for outside">
+              and
+              <input type="number" id="oul" value="1.96" step="any" inputmode="decimal" aria-label="Upper Z for outside">
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="results" aria-live="polite" aria-atomic="true">
+          <div>Area (probability)</div>
+          <div class="area-value" id="areaOut">—</div>
+        </div>
+
+        <button type="button" id="recalc">Recalculate</button>
+      </form>
+    </div>
+  </div>
+
+  <footer>
+    Calculations use the same numerical methods as the original applet by
+    David M. Lane (Rice University /
+    <a href="http://onlinestatbook.com/" rel="noopener">onlinestatbook.com</a>).
+    Results are therefore consistent across browsers and devices.
+  </footer>
+
+  <script>
+(function () {
+  "use strict";
+
+  /* ---------- Same algorithms as original normal.js (deterministic) ---------- */
+
+  function zinv(p) {
+    var t, v, theSign;
+    if (p >= 1) return 7;
+    if (p <= 0) return -7;
+    if (p < 0.5) {
+      t = p;
+      theSign = -1;
+    } else {
+      t = 1 - p;
+      theSign = 1;
+    }
+    v = Math.sqrt(-2.0 * Math.log(t));
+    var x = 2.515517 + (v * (0.802853 + v * 0.010328));
+    var y = 1 + (v * (1.432788 + v * (0.189269 + v * 0.001308)));
+    return theSign * (v - (x / y));
+  }
+
+  function zProb(z) {
+    if (z < -7) return 0.0;
+    if (z > 7) return 1.0;
+
+    var flag = z < 0.0;
+    z = Math.abs(z);
+    var b = 0.0;
+    var s = Math.sqrt(2) / 3 * z;
+    var HH = 0.5;
+    for (var i = 0; i < 12; i++) {
+      var a = Math.exp(-HH * HH / 9) * Math.sin(HH * s) / HH;
+      b = b + a;
+      HH = HH + 1.0;
+    }
+    var p = 0.5 - b / Math.PI;
+    if (!flag) p = 1.0 - p;
+    return p;
+  }
+
+  /* ---------- Drawing ---------- */
+
+  var canvas = document.getElementById("chart");
+  var ctx = canvas.getContext("2d");
+  var INSET = 24;
+  var M = 0;
+  var SD = 1;
+
+  function linTran(x0, xf, y0, yf) {
+    var slope = (yf - y0) / (xf - x0);
+    var intercept = (yf + y0) / 2 - slope * (xf + x0) / 2;
+    return [intercept, slope];
+  }
+
+  function drawNormal(lFill, hFill, tail) {
+    var w = canvas.width;
+    var h = canvas.height;
+    var box = { x1: INSET, y1: INSET, x2: w - INSET, y2: h - INSET };
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#fafafa";
+    ctx.fillRect(0, 0, w, h);
+
+    var v = SD * SD;
+    var constant = 1 / Math.sqrt(2 * Math.PI * v);
+    var maxDensity = constant;
+
+    var ry = linTran(0, 1.1 * maxDensity, box.y2, box.y1);
+    var Ay = ry[0];
+    var by = ry[1];
+
+    var lowX = M - 3.5 * SD;
+    var highX = M + 3.5 * SD;
+    var rx = linTran(lowX, highX, box.x1, box.x2);
+    var Ax = rx[0];
+    var bx = rx[1];
+
+    var inc = 1 / bx;
+
+    ctx.beginPath();
+    ctx.moveTo(highX * bx + Ax, Ay);
+    ctx.lineTo(lowX * bx + Ax, Ay);
+
+    for (var i = lowX; i <= highX; i += inc * 0.5) {
+      var xp = bx * i + Ax;
+      var d = constant * Math.exp(-Math.pow(i - M, 2) / (2 * v));
+      var dp = by * d + Ay;
+      ctx.lineTo(xp, dp);
+
+      if (tail) {
+        if (i >= hFill || i <= lFill) {
+          ctx.moveTo(xp, Ay);
+          ctx.lineTo(xp, dp + 1);
+        }
+      } else if (i <= hFill && i >= lFill) {
+        ctx.moveTo(xp, Ay);
+        ctx.lineTo(xp, dp + 1);
+      }
+    }
+
+    ctx.strokeStyle = "#757575";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Axis ticks and labels
+    ctx.textAlign = "center";
+    ctx.font = "13px system-ui, sans-serif";
+    ctx.fillStyle = "#1a1a1a";
+    var yLabel = Ay + 16;
+    for (var t = M - 3 * SD; t <= M + 3 * SD; t += SD) {
+      var x = bx * t + Ax;
+      ctx.beginPath();
+      ctx.moveTo(x, Ay);
+      ctx.lineTo(x, Ay + 4);
+      ctx.stroke();
+      var xlab = Math.round(1000 * t) / 1000;
+      ctx.fillText(String(xlab), x, yLabel + 2);
+    }
+  }
+
+  /* ---------- UI logic ---------- */
+
+  function num(id) {
+    var v = parseFloat(document.getElementById(id).value);
+    return isFinite(v) ? v : NaN;
+  }
+
+  function selectedRegion() {
+    var radios = document.querySelectorAll('input[name="region"]');
+    for (var i = 0; i < radios.length; i++) {
+      if (radios[i].checked) return radios[i].value;
+    }
+    return "above";
+  }
+
+  function update() {
+    var region = selectedRegion();
+    var ll, ul, tail = false;
+    var area = 0;
+    var desc = "";
+
+    if (region === "above") {
+      ll = num("above");
+      ul = 999999;
+      if (!isFinite(ll)) { setArea("—"); return; }
+      // Original: z = (M - ll) / sd; area = zProb(z)  → P(X > ll) for standard normal
+      var z = (M - ll) / SD;
+      area = zProb(z);
+      desc = "Shaded region: area above Z = " + ll + ".";
+    } else if (region === "below") {
+      ul = num("below");
+      ll = -999999;
+      if (!isFinite(ul)) { setArea("—"); return; }
+      // Original: z = (M - ul) / sd; area = 1 - zProb(z)  → P(X < ul)
+      var z = (M - ul) / SD;
+      area = 1 - zProb(z);
+      desc = "Shaded region: area below Z = " + ul + ".";
+    } else if (region === "between") {
+      ll = num("ll");
+      ul = num("ul");
+      if (!isFinite(ll) || !isFinite(ul)) { setArea("—"); return; }
+      var z1 = (ll - M) / SD;
+      var z2 = (ul - M) / SD;
+      area = zProb(z2) - zProb(z1);
+      desc = "Shaded region: area between Z = " + ll + " and Z = " + ul + ".";
+    } else if (region === "outside") {
+      tail = true;
+      ll = num("oll");
+      ul = num("oul");
+      if (!isFinite(ll) || !isFinite(ul)) { setArea("—"); return; }
+      var z1 = (ll - M) / SD;
+      var z2 = (ul - M) / SD;
+      area = zProb(z1) + (1 - zProb(z2));
+      desc = "Shaded region: area outside Z = " + ll + " and Z = " + ul + ".";
+    }
+
+    // Match original rounding to 4 decimal places
+    area = Math.round(area * 10000) / 10000;
+    setArea(area.toFixed(4));
+    document.getElementById("chartDesc").textContent = desc;
+    drawNormal(ll, ul, tail);
+  }
+
+  function setArea(text) {
+    document.getElementById("areaOut").textContent = text;
+  }
+
+  // Event wiring
+  document.getElementById("recalc").addEventListener("click", update);
+  document.querySelectorAll('input[name="region"]').forEach(function (r) {
+    r.addEventListener("change", update);
+  });
+  ["above", "below", "ll", "ul", "oll", "oul"].forEach(function (id) {
+    var el = document.getElementById(id);
+    el.addEventListener("change", update);
+    el.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") update();
+    });
+  });
+
+  // Initial draw
+  update();
+})();
+  </script>
+</body>
+</html>
